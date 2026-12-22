@@ -1,0 +1,82 @@
+# Semantic layer for Ask-Your-Warehouse.
+#
+# This file is the contract between a plain-English question and SQL.
+# The planner can only use the metrics, dimensions, and filter values
+# defined here. It never invents a column or a table.
+#
+# Grain of the source table: one row per order item.
+
+source_table: fct_order_items
+
+metrics:
+  revenue:
+    label: Revenue
+    description: Net revenue from items that were not returned.
+    expression: "SUM(CASE WHEN is_returned THEN 0 ELSE line_total END)"
+    format: currency
+    synonyms: ["revenue", "sales", "net revenue", "total sales"]
+  orders:
+    label: Orders
+    description: Distinct orders with at least one item that was not returned.
+    expression: "COUNT(DISTINCT CASE WHEN is_returned THEN NULL ELSE order_id END)"
+    format: integer
+    synonyms: ["orders", "order count", "number of orders", "how many orders"]
+  average_order_value:
+    label: Average order value
+    description: Net revenue divided by distinct non-returned orders.
+    expression: >-
+      SUM(CASE WHEN is_returned THEN 0 ELSE line_total END)
+      / NULLIF(COUNT(DISTINCT CASE WHEN is_returned THEN NULL ELSE order_id END), 0)
+    format: currency
+    synonyms: ["average order value", "avg order value", "aov"]
+  units_sold:
+    label: Units sold
+    description: Units from items that were not returned.
+    expression: "SUM(CASE WHEN is_returned THEN 0 ELSE quantity END)"
+    format: integer
+    synonyms: ["units sold", "units", "items sold"]
+  return_rate:
+    label: Return rate
+    description: Share of order items that were returned.
+    expression: "AVG(CASE WHEN is_returned THEN 1.0 ELSE 0.0 END)"
+    format: percent
+    synonyms: ["return rate", "returns rate", "percent returned", "percentage returned"]
+
+dimensions:
+  month:
+    label: Month
+    column: order_month
+    description: Calendar month of the order, shown as the first of the month.
+    synonyms: ["month", "monthly", "over time", "trend"]
+  category:
+    label: Category
+    column: category
+    description: Product category.
+    synonyms: ["category", "categories"]
+  region:
+    label: Region
+    column: region
+    description: Customer region.
+    synonyms: ["region", "regions"]
+  channel:
+    label: Channel
+    column: channel
+    description: Where the order was placed.
+    synonyms: ["channel", "channels"]
+  product:
+    label: Product
+    column: product_name
+    description: Product name.
+    synonyms: ["product", "products"]
+
+# Only these values can be used as filters. They match the sample data.
+filters:
+  category:
+    column: category
+    values: ["Electronics", "Home", "Fitness", "Beauty", "Toys", "Grocery"]
+  region:
+    column: region
+    values: ["Northeast", "Southeast", "Midwest", "West", "Southwest"]
+  channel:
+    column: channel
+    values: ["Online", "Retail", "Mobile App", "Marketplace"]

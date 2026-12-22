@@ -1,0 +1,50 @@
+import pytest
+
+from ask_warehouse.agent import ask
+from ask_warehouse.planner import UnsupportedQuestion
+
+
+def test_revenue_by_category_adds_up_to_total(warehouse):
+    db_path, _counts = warehouse
+    by_category = ask("Revenue by category", db_path)
+    total = ask("What was total revenue?", db_path)
+    assert len(by_category.rows) == 6
+    assert sum(row[1] for row in by_category.rows) == pytest.approx(
+        total.rows[0][0], rel=1e-9
+    )
+    assert by_category.source_tables == ["fct_order_items"]
+    assert "LIMIT" in by_category.sql
+
+
+def test_top_products_sorted(warehouse):
+    db_path, _counts = warehouse
+    answer = ask("Top 5 products by revenue", db_path)
+    values = [row[1] for row in answer.rows]
+    assert len(values) == 5
+    assert values == sorted(values, reverse=True)
+
+
+def test_monthly_trend_covers_two_years(warehouse):
+    db_path, _counts = warehouse
+    answer = ask("Monthly revenue trend", db_path)
+    assert len(answer.rows) == 24
+
+
+def test_compare_years(warehouse):
+    db_path, _counts = warehouse
+    answer = ask("Compare revenue in 2024 vs 2025", db_path)
+    assert [row[0] for row in answer.rows] == [2024, 2025]
+    assert "%" in answer.summary
+
+
+def test_return_rate_is_a_share(warehouse):
+    db_path, _counts = warehouse
+    answer = ask("Return rate by category", db_path)
+    assert all(0 < row[1] < 0.2 for row in answer.rows)
+
+
+def test_unsupported_raises_with_examples(warehouse):
+    db_path, _counts = warehouse
+    with pytest.raises(UnsupportedQuestion) as error:
+        ask("Which customers will churn?", db_path)
+    assert "Revenue by category" in str(error.value)

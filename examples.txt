@@ -8,3 +8,5 @@ Return rate by category
 Revenue by category in the West
 Compare revenue in 2024 vs 2025
 Units sold by channel in December 2025
+Bottom 5 products by revenue
+Revenue by category in Q4 2025

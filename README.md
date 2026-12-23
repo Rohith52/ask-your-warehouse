@@ -94,15 +94,15 @@ Run the tests:
 python -m pytest -q
 ```
 
-There are 28 tests. They cover the data build, the semantic layer, the question shapes the planner supports, the SQL guardrails, and end-to-end answers. One test checks that revenue by category adds up to total revenue, which is the kind of thing that breaks quietly if a metric definition drifts.
+There are 34 tests. They cover the data build, the semantic layer, the question shapes the planner supports, the SQL guardrails, and end-to-end answers. One test checks that revenue by category adds up to total revenue, which is the kind of thing that breaks quietly if a metric definition drifts.
 
 ## Questions it can answer
 
 - Totals: "What was total revenue?"
 - Breakdowns: "Revenue by category", "Average order value by region"
 - Trends: "Monthly revenue trend" (24 months, peak was December 2025 at $330,727)
-- Rankings: "Top 5 products by revenue"
-- Filters: "Revenue by category in the West", "Units sold by channel in December 2025"
+- Rankings: "Top 5 products by revenue", "Bottom 5 products by revenue"
+- Filters: "Revenue by category in the West", "Units sold by channel in December 2025", "Revenue by category in Q4 2025"
 - Year comparisons: "Compare revenue in 2024 vs 2025"
 
 More examples are in `examples.txt`.

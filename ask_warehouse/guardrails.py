@@ -39,7 +39,12 @@ def validate_sql(sql: str) -> str:
     blocked = words & BLOCKED_KEYWORDS
     if blocked:
         raise UnsafeSQL(f"Blocked keyword in SQL: {sorted(blocked)[0]}")
-    tables = re.findall(r"\b(?:from|join)\s+([a-z_][a-z0-9_]*)", lowered)
+    # EXTRACT(MONTH FROM order_date) is a date part, not a table read,
+    # so blank those out before scanning for FROM/JOIN tables.
+    without_extract = re.sub(
+        r"extract\s*\(\s*[a-z]+\s+from\s+[a-z_][a-z0-9_]*\s*\)", "extract()", lowered
+    )
+    tables = re.findall(r"\b(?:from|join)\s+([a-z_][a-z0-9_]*)", without_extract)
     if not tables:
         raise UnsafeSQL("SQL does not read from a table.")
     for table in tables:

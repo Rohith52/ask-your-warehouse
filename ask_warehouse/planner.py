@@ -29,6 +29,8 @@ EXAMPLE_QUESTIONS = [
     "Revenue by category in the West",
     "Compare revenue in 2024 vs 2025",
     "Units sold by channel in December 2025",
+    "Bottom 5 products by revenue",
+    "Revenue by category in Q4 2025",
 ]
 
 MONTHS = {
@@ -57,6 +59,8 @@ class Plan:
     month_number: int = None
     compare_years: tuple = None
     top_n: int = None
+    bottom_n: int = None
+    quarter: tuple = None  # (year, quarter 1-4)
     sql: str = ""
     params: list = field(default_factory=list)
 
@@ -73,7 +77,7 @@ def _find_metric(text, layer):
     return candidates[0][1]
 
 
-def _find_dimension(text, layer, top_n):
+def _find_dimension(text, layer, ranked_n):
     # "monthly revenue", "revenue trend", "revenue over time"
     if re.search(r"\b(monthly|trend|over time)\b", text):
         return layer.dimensions["month"]
@@ -83,8 +87,8 @@ def _find_dimension(text, layer, top_n):
                 rf"\b(?:by|per|each)\s+{re.escape(synonym)}\b",
                 rf"\bwhich\s+{re.escape(synonym)}\b",
             ]
-            if top_n:
-                patterns.append(rf"\btop\s+\d+\s+{re.escape(synonym)}\b")
+            if ranked_n:
+                patterns.append(rf"\b(?:top|bottom)\s+\d+\s+{re.escape(synonym)}\b")
             if any(re.search(pattern, text) for pattern in patterns):
                 return dimension
     return None
@@ -116,11 +120,16 @@ def plan_question(question: str, layer: SemanticLayer) -> Plan:
 
     top_match = re.search(r"\btop\s+(\d+)\b", text)
     top_n = int(top_match.group(1)) if top_match else None
-    if top_n is not None and not (1 <= top_n <= 50):
+    bottom_match = re.search(r"\bbottom\s+(\d+)\b", text)
+    bottom_n = int(bottom_match.group(1)) if bottom_match else None
+    ranked_n = top_n or bottom_n
+    if ranked_n is not None and not (1 <= ranked_n <= 50):
+        raise UnsupportedQuestion(question)
+    if top_n and bottom_n:
         raise UnsupportedQuestion(question)
 
-    dimension = _find_dimension(text, layer, top_n)
-    if top_n and dimension is None:
+    dimension = _find_dimension(text, layer, ranked_n)
+    if ranked_n and dimension is None:
         raise UnsupportedQuestion(question)
 
     filters = _find_filters(text, layer)
@@ -130,6 +139,12 @@ def plan_question(question: str, layer: SemanticLayer) -> Plan:
     year = None
     month = None
     month_number = None
+
+    quarter = None
+    quarter_match = re.search(r"\bq([1-4])\s+(20\d{2})\b", text)
+    if quarter_match:
+        quarter = (int(quarter_match.group(2)), int(quarter_match.group(1)))
+        years = [y for y in years if y != quarter[0]]
 
     month_match = re.search(
         r"\b(" + "|".join(MONTHS) + r")\s+(20\d{2})\b", text
@@ -162,6 +177,8 @@ def plan_question(question: str, layer: SemanticLayer) -> Plan:
         month_number=month_number,
         compare_years=compare_years,
         top_n=top_n,
+        bottom_n=bottom_n,
+        quarter=quarter,
     )
     plan.sql, plan.params = _build_sql(plan, layer)
     return plan
@@ -179,6 +196,11 @@ def _build_sql(plan: Plan, layer: SemanticLayer):
     elif plan.month_number:
         where.append("EXTRACT(MONTH FROM order_date) = ?")
         params.append(plan.month_number)
+    if plan.quarter:
+        where.append("order_year = ?")
+        params.append(plan.quarter[0])
+        where.append("EXTRACT(QUARTER FROM order_date) = ?")
+        params.append(plan.quarter[1])
     if plan.year:
         where.append("order_year = ?")
         params.append(plan.year)
@@ -202,8 +224,8 @@ def _build_sql(plan: Plan, layer: SemanticLayer):
             order = "ORDER BY 1"
             limit = plan.top_n or 100
         else:
-            order = "ORDER BY value DESC"
-            limit = plan.top_n or 25
+            order = "ORDER BY value ASC" if plan.bottom_n else "ORDER BY value DESC"
+            limit = plan.top_n or plan.bottom_n or 25
         sql = (
             f"SELECT {column} AS label, {metric_sql} FROM {table}"
             + (f" WHERE {' AND '.join(where)}" if where else "")

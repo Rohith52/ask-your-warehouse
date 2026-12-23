@@ -59,10 +59,16 @@ def _summarize(plan, rows):
                 f"Peak was {peak_label} at {format_value(peak[1], metric.format)}."
             )
         top = rows[0]
-        summary = (
-            f"{top[0]} led {metric.label.lower()} at "
-            f"{format_value(top[1], metric.format)}"
-        )
+        if plan.bottom_n:
+            summary = (
+                f"{top[0]} had the lowest {metric.label.lower()} at "
+                f"{format_value(top[1], metric.format)}"
+            )
+        else:
+            summary = (
+                f"{top[0]} led {metric.label.lower()} at "
+                f"{format_value(top[1], metric.format)}"
+            )
         if len(rows) > 1:
             summary += (
                 f", followed by {rows[1][0]} at "

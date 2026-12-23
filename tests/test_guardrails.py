@@ -27,3 +27,11 @@ def test_rejects_unsafe_sql(sql):
 def test_ensure_limit():
     assert ensure_limit("SELECT 1 FROM fct_order_items").endswith("LIMIT 100")
     assert ensure_limit("SELECT 1 FROM fct_order_items LIMIT 5").endswith("LIMIT 5")
+
+
+def test_extract_date_part_is_not_a_table_read():
+    sql = (
+        "SELECT SUM(line_total) AS value FROM fct_order_items "
+        "WHERE EXTRACT(QUARTER FROM order_date) = ? LIMIT 1"
+    )
+    assert validate_sql(sql) == sql

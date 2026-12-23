@@ -61,3 +61,23 @@ def test_unsupported_question():
         plan_question("Why did customers churn last quarter?", LAYER)
     with pytest.raises(UnsupportedQuestion):
         plan_question("Forecast revenue for next year", LAYER)
+
+
+def test_bottom_n():
+    plan = plan_question("Bottom 5 products by revenue", LAYER)
+    assert plan.bottom_n == 5
+    assert plan.dimension.name == "product"
+    assert "ORDER BY value ASC" in plan.sql
+    assert plan.sql.endswith("LIMIT 5")
+
+
+def test_quarter_filter():
+    plan = plan_question("Revenue by category in Q4 2025", LAYER)
+    assert plan.quarter == (2025, 4)
+    assert plan.year is None
+    assert plan.params == [2025, 4]
+
+
+def test_top_and_bottom_together_unsupported():
+    with pytest.raises(UnsupportedQuestion):
+        plan_question("Top 5 and bottom 5 products by revenue", LAYER)

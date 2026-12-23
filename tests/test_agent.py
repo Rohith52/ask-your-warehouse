@@ -48,3 +48,19 @@ def test_unsupported_raises_with_examples(warehouse):
     with pytest.raises(UnsupportedQuestion) as error:
         ask("Which customers will churn?", db_path)
     assert "Revenue by category" in str(error.value)
+
+
+def test_bottom_products_sorted_ascending(warehouse):
+    db_path, _counts = warehouse
+    answer = ask("Bottom 5 products by revenue", db_path)
+    values = [row[1] for row in answer.rows]
+    assert len(values) == 5
+    assert values == sorted(values)
+    assert "lowest" in answer.summary
+
+
+def test_quarter_revenue_is_part_of_the_year(warehouse):
+    db_path, _counts = warehouse
+    q4 = ask("Revenue in Q4 2025", db_path)
+    year = ask("Revenue in 2025", db_path)
+    assert 0 < q4.rows[0][0] < year.rows[0][0]

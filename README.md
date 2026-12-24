@@ -94,7 +94,15 @@ Run the tests:
 python -m pytest -q
 ```
 
-There are 34 tests. They cover the data build, the semantic layer, the question shapes the planner supports, the SQL guardrails, and end-to-end answers. One test checks that revenue by category adds up to total revenue, which is the kind of thing that breaks quietly if a metric definition drifts.
+There are 37 tests. They cover the data build, the semantic layer, the question shapes the planner supports, the SQL guardrails, and end-to-end answers. One test checks that revenue by category adds up to total revenue, which is the kind of thing that breaks quietly if a metric definition drifts.
+
+There is also a small evaluation set in `eval/questions.json`: 15 fixed questions with the answers the sample data should give, including two questions it should refuse. Run it with:
+
+```bash
+python scripts/run_eval.py
+```
+
+The seed is fixed, so if one of those numbers moves, the planner or a metric definition changed. I would rather find that out from a failing eval case than from someone reading a wrong number in a chart.
 
 ## Questions it can answer
 
@@ -133,6 +141,7 @@ ask-your-warehouse/
     planner.py               English question to governed plan
     guardrails.py            read-only SQL checks
     agent.py                 runs the plan, formats the answer
+    evaluation.py            checks answers against eval/questions.json
     cli.py                   command line entry point
   semantic/
     metrics.yml              metric, dimension, and filter definitions
@@ -141,6 +150,9 @@ ask-your-warehouse/
     marts/                   fct_order_items, dim_products, dim_customers
   scripts/
     make_demo.py             rebuilds the chart at the top of this README
+    run_eval.py              runs the evaluation question set
+  eval/
+    questions.json           fixed questions with expected answers
   tests/                     pytest suite
   examples.txt               questions to try
 ```
@@ -149,4 +161,4 @@ ask-your-warehouse/
 
 - An optional LLM planner for messier phrasing, still forced to output a governed plan
 - More metrics, like repeat customer rate, once the customer dimension earns it
-- A small evaluation set of questions with expected answers, so planner changes get measured instead of guessed
+- Growing the evaluation set as new question shapes land, so planner changes keep getting measured instead of guessed

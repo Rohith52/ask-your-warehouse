@@ -5,6 +5,7 @@ import streamlit as st
 
 from ask_warehouse.agent import ask
 from ask_warehouse.build import build_warehouse
+from ask_warehouse.llm_planner import default_llm_config, llm_config_from_env
 from ask_warehouse.paths import DEFAULT_DB
 from ask_warehouse.planner import EXAMPLE_QUESTIONS, UnsupportedQuestion
 
@@ -28,11 +29,30 @@ for index, example in enumerate(EXAMPLE_QUESTIONS[:6]):
     if columns[index % 3].button(example):
         st.session_state.question = example
 
+planner_choice = st.radio(
+    "Planner",
+    ["Auto", "Rules", "LLM (local Ollama)"],
+    horizontal=True,
+    help="Auto uses the LLM planner only when ASK_WAREHOUSE_LLM=ollama. "
+         "The LLM only picks governed metrics and dimensions, it never writes SQL.",
+)
+planner = {"Auto": "auto", "Rules": "rules", "LLM (local Ollama)": "llm"}[planner_choice]
+configured = llm_config_from_env()
+if configured:
+    st.caption(f"LLM planner configured: {configured.label} at {configured.host}")
+else:
+    default = default_llm_config()
+    st.caption(
+        "LLM planner not configured. Rules planner answers by default. "
+        f"Pick LLM above to try local Ollama ({default.label} at {default.host}), "
+        "with rules fallback if it is not running."
+    )
+
 question = st.text_input("Your question", key="question")
 
 if question:
     try:
-        answer = ask(question, DEFAULT_DB)
+        answer = ask(question, DEFAULT_DB, planner=planner)
     except UnsupportedQuestion as error:
         st.warning(str(error))
     else:
@@ -49,5 +69,8 @@ if question:
         st.code(answer.sql, language="sql")
         st.caption(
             f"Source: {', '.join(answer.source_tables)} | "
-            f"{answer.metric_label}: {answer.metric_description}"
+            f"{answer.metric_label}: {answer.metric_description} | "
+            f"Planner: {answer.planner}"
         )
+        if answer.planner_note:
+            st.caption(answer.planner_note)

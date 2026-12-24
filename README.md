@@ -18,7 +18,7 @@ That chart comes from the sample data in this repo. Electronics is way ahead of 
 
 ```mermaid
 flowchart LR
-    A[Your question] --> B[Planner]
+    A[Your question] --> B[Planner<br/>rules, or local LLM]
     B --> C[Semantic layer<br/>metrics.yml]
     C --> D[SQL built from<br/>governed definitions]
     D --> E[Guardrails<br/>read-only checks]
@@ -35,7 +35,47 @@ The important piece is the semantic layer in `semantic/metrics.yml`. It defines 
 
 The planner reads your question, matches it to a metric, an optional dimension (month, category, region, channel, product), and any filters it recognizes. Then it builds SQL only from those definitions. It never invents a column.
 
-I want to be honest about what this is. It is not free-form text-to-SQL, and there is no LLM in the loop right now. It is a governed semantic-layer agent with a rule-based planner. I picked that on purpose. Raw text-to-SQL demos look great until the model quietly defines revenue three different ways in three answers. Here, revenue means one thing everywhere. If I add an LLM planner later, it will have to output the same kind of plan (metric, dimension, filters) and pass the same checks. It will not get to write raw SQL.
+I want to be honest about what this is. It is not free-form text-to-SQL. There are two planners. The default one is rule-based. The optional one uses a local LLM through Ollama, for messier phrasing. Both have to output the same kind of plan (metric, dimension, filters) and pass the same checks. Neither gets to write raw SQL. Raw text-to-SQL demos look great until the model quietly defines revenue three different ways in three answers. Here, revenue means one thing everywhere, whichever planner you use.
+
+## The optional AI planner (v2)
+
+The rule-based planner is fine with clear questions like "Revenue by category". It is weaker on loose phrasing like "which categories made the most money out West last quarter". That is what the LLM planner is for.
+
+The important part is what the model is allowed to do. It never writes SQL. It only picks from the definitions in `semantic/metrics.yml` and answers with a small JSON plan: a metric, an optional dimension, filters, a ranking, and a period. The code checks every name and value in that plan against the semantic layer. An unknown metric, an unknown filter value, or a stray `sql` key gets the whole plan rejected. Only then does the same SQL builder and the same guardrails run it. Forecast and churn questions are refused before the model is even asked, same as with the rules planner.
+
+It runs a local model through [Ollama](https://ollama.com), so it is free and needs no API key. Nothing leaves your machine. If Ollama is not running, or the model returns a plan that fails the checks, the rule-based planner answers instead and the output says so. Every answer shows which planner produced it.
+
+To try it:
+
+1. Install Ollama from ollama.com. On Windows it is a normal installer.
+2. Pull a model. This downloads a few GB, once:
+
+```bash
+ollama pull llama3.1
+```
+
+3. Ask with the LLM planner:
+
+```bash
+python -m ask_warehouse --planner llm "Which categories made the most money?"
+```
+
+Or switch it on for every question, including the Streamlit app. PowerShell:
+
+```powershell
+$env:ASK_WAREHOUSE_LLM = "ollama"
+python -m ask_warehouse "Which categories made the most money?"
+```
+
+macOS or Linux:
+
+```bash
+ASK_WAREHOUSE_LLM=ollama python -m ask_warehouse "Which categories made the most money?"
+```
+
+Two more settings if you want them: `OLLAMA_MODEL` picks a different model you have pulled, like `qwen2.5`. `OLLAMA_HOST` points at a different Ollama address. The defaults are `llama3.1` and `http://localhost:11434`.
+
+Honest limits: a small local model can still pick the wrong metric or miss a filter. The guardrails stop it from inventing columns or writing its own SQL, but they cannot stop it from misunderstanding you. That is why the answer always shows the SQL and the metric definition. If the plan looks wrong, you can see it. The rule-based planner is still the default, and it needs none of this setup.
 
 Before anything runs, the SQL goes through guardrails in `ask_warehouse/guardrails.py`:
 
@@ -82,6 +122,13 @@ python -m ask_warehouse "Compare revenue in 2024 vs 2025"
 python -m ask_warehouse examples
 ```
 
+Pick a planner explicitly if you want. `auto` is the default: LLM only when `ASK_WAREHOUSE_LLM=ollama` is set, rules otherwise. `llm` tries local Ollama and falls back to rules if it is not running:
+
+```bash
+python -m ask_warehouse --planner rules "Revenue by category"
+python -m ask_warehouse --planner llm "Which categories made the most money?"
+```
+
 Or use the Streamlit app, which shows a chart plus the SQL:
 
 ```bash
@@ -94,12 +141,18 @@ Run the tests:
 python -m pytest -q
 ```
 
-There are 37 tests. They cover the data build, the semantic layer, the question shapes the planner supports, the SQL guardrails, and end-to-end answers. One test checks that revenue by category adds up to total revenue, which is the kind of thing that breaks quietly if a metric definition drifts.
+There are 52 tests. They cover the data build, the semantic layer, the question shapes the planners support, the SQL guardrails, and end-to-end answers. The LLM planner tests fake the model call, so they run with no Ollama installed. They check that a good plan gets through, an unknown metric or a `sql` key gets rejected, bad JSON falls back to the rules planner, and churn questions are refused before the model is asked. One test checks that revenue by category adds up to total revenue, which is the kind of thing that breaks quietly if a metric definition drifts.
 
 There is also a small evaluation set in `eval/questions.json`: 15 fixed questions with the answers the sample data should give, including two questions it should refuse. Run it with:
 
 ```bash
 python scripts/run_eval.py
+```
+
+That runs the rules planner, so the result is the same every time. With Ollama running you can measure the LLM planner against the same questions:
+
+```bash
+python scripts/run_eval.py --planner llm
 ```
 
 The seed is fixed, so if one of those numbers moves, the planner or a metric definition changed. I would rather find that out from a failing eval case than from someone reading a wrong number in a chart.
@@ -118,7 +171,7 @@ More examples are in `examples.txt`.
 ## What it cannot do yet
 
 - It only knows the five metrics and five dimensions in the semantic layer. Ask about churn or forecasts and it will say so, then suggest questions it can answer.
-- The planner is rule-based, so odd phrasing can miss. "Revenue by category" works. A long sentence with three filters and a comparison in it probably does not.
+- The rules planner can miss odd phrasing. "Revenue by category" works. A long sentence with three filters and a comparison in it probably does not. The optional LLM planner handles looser wording, but a small local model can still pick the wrong metric. Check the SQL under the answer.
 - Filters only match the values in the sample data. A new region or category needs a line added to `metrics.yml`.
 - The data is synthetic. The shape is realistic, but do not read anything into the actual dollar amounts.
 
@@ -138,7 +191,8 @@ ask-your-warehouse/
   ask_warehouse/
     build.py                 sample data generation and warehouse build
     semantic.py              loads semantic/metrics.yml
-    planner.py               English question to governed plan
+    planner.py               English question to governed plan (rules)
+    llm_planner.py           optional local Ollama planner, same governed plan
     guardrails.py            read-only SQL checks
     agent.py                 runs the plan, formats the answer
     evaluation.py            checks answers against eval/questions.json
@@ -159,6 +213,6 @@ ask-your-warehouse/
 
 ## Next steps I have in mind
 
-- An optional LLM planner for messier phrasing, still forced to output a governed plan
+- Measuring the LLM planner against the rules planner on a bigger eval set, so I know where the model actually helps
 - More metrics, like repeat customer rate, once the customer dimension earns it
 - Growing the evaluation set as new question shapes land, so planner changes keep getting measured instead of guessed

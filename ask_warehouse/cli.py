@@ -3,6 +3,7 @@
     python -m ask_warehouse build
     python -m ask_warehouse "Revenue by category"
     python -m ask_warehouse ask "Top 5 products by revenue"
+    python -m ask_warehouse --planner llm "Which categories made the most money?"
     python -m ask_warehouse examples
 """
 
@@ -39,6 +40,11 @@ def main(argv=None):
         help='A question, or one of: build, examples, ask "question"',
     )
     parser.add_argument("--db", default=str(DEFAULT_DB), help="DuckDB file path")
+    parser.add_argument(
+        "--planner", choices=["auto", "rules", "llm"], default="auto",
+        help="auto: LLM if ASK_WAREHOUSE_LLM=ollama, else rules. "
+             "llm: local Ollama plan, with rules fallback. rules: no LLM.",
+    )
     args = parser.parse_args(argv)
     db_path = Path(args.db)
     words = args.words
@@ -63,7 +69,7 @@ def main(argv=None):
         print("No warehouse yet, building the sample data first...")
         build_warehouse(db_path)
     try:
-        answer = ask(question, db_path)
+        answer = ask(question, db_path, planner=args.planner)
     except UnsupportedQuestion as error:
         print(error, file=sys.stderr)
         return 2
@@ -80,6 +86,9 @@ def main(argv=None):
     print(f"  {answer.sql}")
     print(f"Source: {', '.join(answer.source_tables)}")
     print(f"Metric: {answer.metric_label} - {answer.metric_description}")
+    print(f"Planner: {answer.planner}")
+    if answer.planner_note:
+        print(f"Note: {answer.planner_note}")
     return 0
 
 

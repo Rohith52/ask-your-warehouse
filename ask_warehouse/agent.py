@@ -7,6 +7,12 @@ import duckdb
 
 from .build import build_warehouse
 from .guardrails import validate_sql
+from .llm_planner import (
+    LLMPlannerError,
+    default_llm_config,
+    llm_config_from_env,
+    plan_question_llm,
+)
 from .paths import DEFAULT_DB
 from .planner import UnsupportedQuestion, plan_question
 from .semantic import load_semantic
@@ -26,6 +32,8 @@ class Answer:
     metric_description: str
     metric_format: str = "integer"
     dimension_label: str = None
+    planner: str = "rules"
+    planner_note: str = None
 
 
 def format_value(value, fmt):
@@ -80,12 +88,56 @@ def _summarize(plan, rows):
     return "No rows matched that question."
 
 
-def ask(question: str, db_path: Path = DEFAULT_DB) -> Answer:
+def _plan(question, layer, planner, llm_transport):
+    """Pick a planner. Returns (plan, planner_label, note).
+
+    auto uses the LLM planner only when ASK_WAREHOUSE_LLM=ollama is
+    set, otherwise the rule-based planner. llm tries Ollama either
+    way. If the LLM is unreachable or its plan fails validation, we
+    fall back to the rule-based planner and say so in the note,
+    instead of failing the question.
+    """
+    if planner not in ("auto", "rules", "llm"):
+        raise ValueError(f"Unknown planner: {planner!r}. Use auto, rules, or llm.")
+    config = None
+    if planner == "llm":
+        config = default_llm_config()
+    elif planner == "auto":
+        config = llm_config_from_env()
+    if config is None:
+        return plan_question(question, layer), "rules", None
+    try:
+        plan = plan_question_llm(
+            question, layer, config=config, transport=llm_transport
+        )
+    except UnsupportedQuestion:
+        if planner == "llm":
+            raise
+        # In auto mode, give the rule-based planner a chance before
+        # refusing. Forecast and churn questions are refused by both.
+        return (
+            plan_question(question, layer),
+            "rules",
+            "The LLM planner could not plan that, so the rule-based planner answered.",
+        )
+    except LLMPlannerError as error:
+        return (
+            plan_question(question, layer),
+            "rules",
+            f"LLM planner unavailable ({error}) Rule-based planner answered instead.",
+        )
+    return plan, config.label, None
+
+
+def ask(question: str, db_path: Path = DEFAULT_DB, planner: str = "auto",
+        llm_transport=None) -> Answer:
     db_path = Path(db_path)
     if not db_path.exists():
         build_warehouse(db_path)
     layer = load_semantic()
-    plan = plan_question(question, layer)
+    plan, planner_label, planner_note = _plan(
+        question, layer, planner, llm_transport
+    )
     sql = validate_sql(plan.sql)
     con = duckdb.connect(str(db_path), read_only=True)
     try:
@@ -113,4 +165,6 @@ def ask(question: str, db_path: Path = DEFAULT_DB) -> Answer:
         metric_description=plan.metric.description,
         metric_format=plan.metric.format,
         dimension_label=plan.dimension.label if plan.dimension else None,
+        planner=planner_label,
+        planner_note=planner_note,
     )

@@ -1,0 +1,98 @@
+{
+  "description": "Fixed questions with the answers the sample data should give. The seed is deterministic, so if one of these numbers moves, either the planner or a metric definition changed. That is the point: I want that change to be a decision, not an accident.",
+  "cases": [
+    {
+      "question": "What was total revenue?",
+      "rows": 1,
+      "first_value": 4039804.6,
+      "tolerance": 1.0
+    },
+    {
+      "question": "Revenue in 2025",
+      "rows": 1,
+      "first_value": 2492278.69,
+      "tolerance": 1.0
+    },
+    {
+      "question": "Revenue by category",
+      "rows": 6,
+      "first_label": "Electronics",
+      "first_value": 1908229.78,
+      "tolerance": 1.0
+    },
+    {
+      "question": "Monthly revenue trend",
+      "rows": 24,
+      "summary_contains": "Peak was December 2025"
+    },
+    {
+      "question": "Top 5 products by revenue",
+      "rows": 5,
+      "first_label": "Harbor Laptop Sleeve",
+      "first_value": 111855.23,
+      "tolerance": 1.0
+    },
+    {
+      "question": "Bottom 5 products by revenue",
+      "rows": 5,
+      "first_label": "Harbor Pasta Variety Pack",
+      "first_value": 3788.18,
+      "tolerance": 1.0
+    },
+    {
+      "question": "How many orders by channel in 2025?",
+      "rows": 4,
+      "first_label": "Online",
+      "first_value": 4585,
+      "tolerance": 0
+    },
+    {
+      "question": "Average order value by region",
+      "rows": 5,
+      "first_label": "Southwest",
+      "first_value": 232.36,
+      "tolerance": 0.01
+    },
+    {
+      "question": "Return rate by category",
+      "rows": 6,
+      "first_label": "Fitness",
+      "first_value": 0.0754,
+      "tolerance": 0.0001
+    },
+    {
+      "question": "Revenue by category in the West",
+      "rows": 6,
+      "first_label": "Electronics",
+      "first_value": 381865.37,
+      "tolerance": 1.0
+    },
+    {
+      "question": "Revenue by category in Q4 2025",
+      "rows": 6,
+      "first_label": "Electronics",
+      "first_value": 409819.3,
+      "tolerance": 1.0
+    },
+    {
+      "question": "Units sold by channel in December 2025",
+      "rows": 4,
+      "first_label": "Online",
+      "first_value": 1403,
+      "tolerance": 0
+    },
+    {
+      "question": "Compare revenue in 2024 vs 2025",
+      "rows": 2,
+      "summary_contains": "up 61.0%"
+    },
+    {
+      "question": "Which customers will churn?",
+      "unsupported": true
+    },
+    {
+      "question": "Forecast revenue for next year",
+      "unsupported": true
+    }
+  ]
+}

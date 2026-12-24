@@ -31,11 +31,12 @@ def load_cases(path=EVAL_FILE):
     return data["cases"]
 
 
-def check_case(case, db_path=DEFAULT_DB):
+def check_case(case, db_path=DEFAULT_DB, planner="rules", llm_transport=None):
     """Return a list of failure messages; empty means the case passed."""
     question = case["question"]
     try:
-        answer = ask(question, db_path)
+        answer = ask(question, db_path, planner=planner,
+                      llm_transport=llm_transport)
     except UnsupportedQuestion:
         if case.get("unsupported"):
             return []
@@ -72,10 +73,11 @@ def check_case(case, db_path=DEFAULT_DB):
     return failures
 
 
-def run_evaluation(db_path=DEFAULT_DB, cases=None):
+def run_evaluation(db_path=DEFAULT_DB, cases=None, planner="rules",
+                   llm_transport=None):
     if cases is None:
         cases = load_cases()
     return [
-        CaseResult(case["question"], check_case(case, db_path))
+        CaseResult(case["question"], check_case(case, db_path, planner, llm_transport))
         for case in cases
     ]

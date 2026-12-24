@@ -1,11 +1,13 @@
 """Run the evaluation question set and print a pass/fail line per case.
 
 Usage:
-    python scripts/run_eval.py
+    python scripts/run_eval.py                  rules planner (default)
+    python scripts/run_eval.py --planner llm    local Ollama planner
 
 Exits non-zero if any case fails, so it can sit in CI next to pytest.
 """
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -15,7 +17,14 @@ from ask_warehouse.evaluation import run_evaluation
 
 
 def main():
-    results = run_evaluation()
+    parser = argparse.ArgumentParser(description="Run the evaluation set.")
+    parser.add_argument(
+        "--planner", choices=["rules", "llm"], default="rules",
+        help="rules (default, deterministic) or llm (local Ollama)",
+    )
+    args = parser.parse_args()
+    print(f"Planner: {args.planner}")
+    results = run_evaluation(planner=args.planner)
     for result in results:
         status = "PASS" if result.passed else "FAIL"
         print(f"{status}  {result.question}")

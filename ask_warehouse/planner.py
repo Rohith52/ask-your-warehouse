@@ -7,9 +7,9 @@ That is the point of the project: every answer uses the same metric
 definitions, and anything outside the semantic layer gets a clear
 "here is what I can answer" instead of a made-up query.
 
-A future LLM planner would have to produce the same kind of plan
-(metric + dimension + filters) and pass the same guardrails. It would
-not get to write raw SQL.
+The optional LLM planner in llm_planner.py has to produce the same
+kind of plan (metric + dimension + filters) and pass the same
+guardrails. It does not get to write raw SQL.
 """
 
 import re
@@ -103,15 +103,24 @@ def _find_filters(text, layer):
     return found
 
 
+UNSUPPORTED_INTENT = re.compile(
+    r"\b(forecast|predict|prediction|why|churn|will|future|next year|next month)\b"
+)
+
+
+def has_unsupported_intent(question: str) -> bool:
+    """Future or cause questions are not warehouse lookups.
+
+    This check runs before either planner, so an LLM cannot talk its
+    way into answering a forecast or churn question either.
+    """
+    return bool(UNSUPPORTED_INTENT.search(" " + question.lower() + " "))
+
+
 def plan_question(question: str, layer: SemanticLayer) -> Plan:
     text = " " + question.lower().strip().rstrip("?") + " "
 
-    # Questions about the future or about causes are not warehouse
-    # lookups, even if they mention a metric by name.
-    if re.search(
-        r"\b(forecast|predict|prediction|why|churn|will|future|next year|next month)\b",
-        text,
-    ):
+    if has_unsupported_intent(question):
         raise UnsupportedQuestion(question)
 
     metric = _find_metric(text, layer)
@@ -180,11 +189,11 @@ def plan_question(question: str, layer: SemanticLayer) -> Plan:
         bottom_n=bottom_n,
         quarter=quarter,
     )
-    plan.sql, plan.params = _build_sql(plan, layer)
+    plan.sql, plan.params = build_plan_sql(plan, layer)
     return plan
 
 
-def _build_sql(plan: Plan, layer: SemanticLayer):
+def build_plan_sql(plan: Plan, layer: SemanticLayer):
     where = []
     params = []
     for filter_def, value in plan.filters:

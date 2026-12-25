@@ -48,6 +48,11 @@ dimensions:
     column: order_month
     description: Calendar month of the order, shown as the first of the month.
     synonyms: ["month", "monthly", "over time", "trend"]
+  quarter:
+    label: Quarter
+    column: "CAST(order_year AS VARCHAR) || '-Q' || CAST(EXTRACT(QUARTER FROM order_date) AS VARCHAR)"
+    description: Calendar quarter of the order, shown like 2025-Q4.
+    synonyms: ["quarter", "quarters", "quarterly"]
   category:
     label: Category
     column: category

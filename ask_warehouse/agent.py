@@ -66,6 +66,12 @@ def _summarize(plan, rows):
                 f"{metric.label} by month, {len(rows)} months. "
                 f"Peak was {peak_label} at {format_value(peak[1], metric.format)}."
             )
+        if plan.dimension.name == "quarter":
+            peak = max(rows, key=lambda row: row[1])
+            return (
+                f"{metric.label} by quarter, {len(rows)} quarters. "
+                f"Peak was {peak[0]} at {format_value(peak[1], metric.format)}."
+            )
         top = rows[0]
         if plan.bottom_n:
             summary = (

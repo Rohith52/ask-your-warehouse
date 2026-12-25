@@ -31,6 +31,7 @@ EXAMPLE_QUESTIONS = [
     "Units sold by channel in December 2025",
     "Bottom 5 products by revenue",
     "Revenue by category in Q4 2025",
+    "Quarterly revenue trend",
 ]
 
 MONTHS = {
@@ -78,6 +79,10 @@ def _find_metric(text, layer):
 
 
 def _find_dimension(text, layer, ranked_n):
+    # Check quarter first: "quarterly revenue trend" also contains
+    # "trend", but the person asked for quarters, not months.
+    if re.search(r"\bquarterly\b|\b(?:by|per|each)\s+quarters?\b", text):
+        return layer.dimensions["quarter"]
     # "monthly revenue", "revenue trend", "revenue over time"
     if re.search(r"\b(monthly|trend|over time)\b", text):
         return layer.dimensions["month"]
@@ -229,7 +234,7 @@ def build_plan_sql(plan: Plan, layer: SemanticLayer):
 
     if plan.dimension:
         column = plan.dimension.column
-        if plan.dimension.name == "month":
+        if plan.dimension.name in ("month", "quarter"):
             order = "ORDER BY 1"
             limit = plan.top_n or 100
         else:

@@ -81,3 +81,16 @@ def test_quarter_filter():
 def test_top_and_bottom_together_unsupported():
     with pytest.raises(UnsupportedQuestion):
         plan_question("Top 5 and bottom 5 products by revenue", LAYER)
+
+
+def test_quarterly_trend():
+    plan = plan_question("Quarterly revenue trend", LAYER)
+    assert plan.dimension.name == "quarter"
+    assert plan.quarter is None
+    assert "ORDER BY 1" in plan.sql
+
+
+def test_revenue_by_quarter_in_year():
+    plan = plan_question("Revenue by quarter in 2025", LAYER)
+    assert plan.dimension.name == "quarter"
+    assert plan.year == 2025

@@ -64,3 +64,18 @@ def test_quarter_revenue_is_part_of_the_year(warehouse):
     q4 = ask("Revenue in Q4 2025", db_path)
     year = ask("Revenue in 2025", db_path)
     assert 0 < q4.rows[0][0] < year.rows[0][0]
+
+
+def test_quarterly_trend_covers_two_years(warehouse):
+    db_path, _counts = warehouse
+    answer = ask("Quarterly revenue trend", db_path)
+    assert [row[0] for row in answer.rows] == [
+        "2024-Q1", "2024-Q2", "2024-Q3", "2024-Q4",
+        "2025-Q1", "2025-Q2", "2025-Q3", "2025-Q4",
+    ]
+    assert "Peak was 2025-Q4" in answer.summary
+    # Quarters should add up to the same total as every other cut.
+    total = ask("What was total revenue?", db_path)
+    assert sum(row[1] for row in answer.rows) == pytest.approx(
+        total.rows[0][0], rel=1e-9
+    )

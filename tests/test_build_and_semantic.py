@@ -17,7 +17,7 @@ def test_semantic_layer_shape():
         "revenue", "orders", "average_order_value", "units_sold", "return_rate",
     }
     assert set(layer.dimensions) == {
-        "month", "category", "region", "channel", "product",
+        "month", "quarter", "category", "region", "channel", "product",
     }
     for metric in layer.metrics.values():
         assert metric.description

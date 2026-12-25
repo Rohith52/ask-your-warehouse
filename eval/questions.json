@@ -87,6 +87,14 @@
       "summary_contains": "up 61.0%"
     },
     {
+      "question": "Quarterly revenue trend",
+      "rows": 8,
+      "first_label": "2024-Q1",
+      "first_value": 195068,
+      "tolerance": 5,
+      "summary_contains": "Peak was 2025-Q4"
+    },
+    {
       "question": "Which customers will churn?",
       "unsupported": true
     },

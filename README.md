@@ -33,7 +33,7 @@ The important piece is the semantic layer in `semantic/metrics.yml`. It defines 
 - **Average order value** is net revenue divided by those orders.
 - **Units sold** and **return rate** are defined the same way, in the same file.
 
-The planner reads your question, matches it to a metric, an optional dimension (month, category, region, channel, product), and any filters it recognizes. Then it builds SQL only from those definitions. It never invents a column.
+The planner reads your question, matches it to a metric, an optional dimension (month, quarter, category, region, channel, product), and any filters it recognizes. Then it builds SQL only from those definitions. It never invents a column.
 
 I want to be honest about what this is. It is not free-form text-to-SQL. There are two planners. The default one is rule-based. The optional one uses a local LLM through Ollama, for messier phrasing. Both have to output the same kind of plan (metric, dimension, filters) and pass the same checks. Neither gets to write raw SQL. Raw text-to-SQL demos look great until the model quietly defines revenue three different ways in three answers. Here, revenue means one thing everywhere, whichever planner you use.
 
@@ -141,9 +141,9 @@ Run the tests:
 python -m pytest -q
 ```
 
-There are 52 tests. They cover the data build, the semantic layer, the question shapes the planners support, the SQL guardrails, and end-to-end answers. The LLM planner tests fake the model call, so they run with no Ollama installed. They check that a good plan gets through, an unknown metric or a `sql` key gets rejected, bad JSON falls back to the rules planner, and churn questions are refused before the model is asked. One test checks that revenue by category adds up to total revenue, which is the kind of thing that breaks quietly if a metric definition drifts.
+There are 55 tests. They cover the data build, the semantic layer, the question shapes the planners support, the SQL guardrails, and end-to-end answers. The LLM planner tests fake the model call, so they run with no Ollama installed. They check that a good plan gets through, an unknown metric or a `sql` key gets rejected, bad JSON falls back to the rules planner, and churn questions are refused before the model is asked. One test checks that revenue by category adds up to total revenue, which is the kind of thing that breaks quietly if a metric definition drifts.
 
-There is also a small evaluation set in `eval/questions.json`: 15 fixed questions with the answers the sample data should give, including two questions it should refuse. Run it with:
+There is also a small evaluation set in `eval/questions.json`: 16 fixed questions with the answers the sample data should give, including two questions it should refuse. Run it with:
 
 ```bash
 python scripts/run_eval.py
@@ -161,7 +161,7 @@ The seed is fixed, so if one of those numbers moves, the planner or a metric def
 
 - Totals: "What was total revenue?"
 - Breakdowns: "Revenue by category", "Average order value by region"
-- Trends: "Monthly revenue trend" (24 months, peak was December 2025 at $330,727)
+- Trends: "Monthly revenue trend" (24 months, peak was December 2025 at $330,727), "Quarterly revenue trend" (8 quarters, peak was 2025-Q4 at $870,452)
 - Rankings: "Top 5 products by revenue", "Bottom 5 products by revenue"
 - Filters: "Revenue by category in the West", "Units sold by channel in December 2025", "Revenue by category in Q4 2025"
 - Year comparisons: "Compare revenue in 2024 vs 2025"
@@ -170,7 +170,7 @@ More examples are in `examples.txt`.
 
 ## What it cannot do yet
 
-- It only knows the five metrics and five dimensions in the semantic layer. Ask about churn or forecasts and it will say so, then suggest questions it can answer.
+- It only knows the five metrics and six dimensions in the semantic layer. Ask about churn or forecasts and it will say so, then suggest questions it can answer.
 - The rules planner can miss odd phrasing. "Revenue by category" works. A long sentence with three filters and a comparison in it probably does not. The optional LLM planner handles looser wording, but a small local model can still pick the wrong metric. Check the SQL under the answer.
 - Filters only match the values in the sample data. A new region or category needs a line added to `metrics.yml`.
 - The data is synthetic. The shape is realistic, but do not read anything into the actual dollar amounts.
